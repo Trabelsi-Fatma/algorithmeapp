@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Algorithmes de Tri</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #060810;
+    --surface: #0d1120;
+    --card: #111827;
+    --border: #1e2d45;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --pink: #ec4899;
+    --green: #10b981;
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --text: #f1f5f9;
+    --muted: #64748b;
+    --dim: #334155;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* Progress bar */
+  #progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--blue), var(--purple), var(--pink));
+    transition: width 0.3s ease;
+    z-index: 1000;
+    box-shadow: 0 0 12px rgba(168,85,247,0.5);
+  }
+
+  /* Slide container */
+  #deck {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 80px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.55s cubic-bezier(0.4,0,0.2,1), transform 0.55s cubic-bezier(0.4,0,0.2,1);
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit-left {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+
+  /* ── SLIDE 1 : Titre ── */
+  #s1 {
+    background: radial-gradient(ellipse at 30% 50%, #0d1b3e 0%, var(--bg) 60%);
+  }
+  #s1::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%233b82f6' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+  .title-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--blue);
+    margin-bottom: 24px;
+    border: 1px solid rgba(59,130,246,0.3);
+    padding: 6px 16px;
+    border-radius: 4px;
+  }
+  .main-title {
+    font-size: clamp(48px, 7vw, 86px);
+    font-weight: 800;
+    line-height: 1.05;
+    text-align: center;
+    background: linear-gradient(135deg, #fff 30%, #a855f7 60%, #3b82f6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 20px;
+  }
+  .main-sub {
+    font-size: 17px;
+    color: var(--muted);
+    text-align: center;
+    max-width: 520px;
+    line-height: 1.6;
+  }
+  .algo-chips {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 40px;
+  }
+  .chip {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 6px 14px;
+    border-radius: 99px;
+    border: 1px solid;
+    animation: chipIn 0.6s ease both;
+  }
+  .chip.b { color: #60a5fa; border-color: rgba(96,165,250,0.3); background: rgba(96,165,250,0.07); animation-delay: 0.5s; }
+  .chip.p { color: #c084fc; border-color: rgba(192,132,252,0.3); background: rgba(192,132,252,0.07); animation-delay: 0.7s; }
+  .chip.g { color: #34d399; border-color: rgba(52,211,153,0.3); background: rgba(52,211,153,0.07); animation-delay: 0.9s; }
+  .chip.o { color: #fb923c; border-color: rgba(251,146,60,0.3); background: rgba(251,146,60,0.07); animation-delay: 1.1s; }
+  .chip.r { color: #f87171; border-color: rgba(248,113,113,0.3); background: rgba(248,113,113,0.07); animation-delay: 1.3s; }
+  @keyframes chipIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ── SLIDE 2 : Plan ── */
+  #s2 { background: var(--bg); }
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: clamp(28px,4vw,42px);
+    font-weight: 800;
+    margin-bottom: 36px;
+    background: linear-gradient(90deg,#fff,var(--muted));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .plan-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 600px;
+  }
+  .plan-item {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: border-color 0.3s;
+    animation: fadeUp 0.4s ease both;
+  }
+  .plan-item:hover { border-color: var(--blue); }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  .plan-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    min-width: 26px;
+  }
+  .plan-name { font-size: 16px; font-weight: 600; color: var(--text); }
+  .plan-tag {
+    margin-left: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 99px;
+  }
+
+  /* ── SLIDES ALGO ── */
+  .algo-slide { background: var(--bg); align-items: flex-start; }
+  .algo-header { width: 100%; max-width: 760px; margin-bottom: 6px; display: flex; align-items: baseline; gap: 16px; }
+  .algo-title { font-size: clamp(26px,3.5vw,40px); font-weight: 800; }
+  .algo-en { font-family: 'Space Mono', monospace; font-size: 13px; color: var(--muted); }
+  .algo-meta {
+    width: 100%;
+    max-width: 760px;
+    display: flex;
+    gap: 10px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+  .meta-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid;
+  }
+
+  /* Bars */
+  .bars-wrap {
+    width: 100%;
+    max-width: 760px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px 12px;
+    margin-bottom: 20px;
+  }
+  .bars-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 120px;
+    margin-bottom: 6px;
+  }
+  .bar {
+    flex: 1;
+    border-radius: 4px 4px 0 0;
+    transition: height 0.35s ease, background 0.25s ease;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 3px;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    color: rgba(255,255,255,0.7);
+    min-width: 20px;
+    cursor: default;
+  }
+  .bars-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .play-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    padding: 8px 20px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    cursor: pointer;
+    margin-bottom: 16px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .play-btn:hover { background: var(--border); }
+
+  .algo-desc {
+    width: 100%;
+    max-width: 760px;
+    display: grid;
+    grid-template-columns: 3px 1fr;
+    gap: 0 16px;
+    align-items: start;
+  }
+  .desc-accent { border-radius: 99px; }
+  .desc-text {
+    font-size: 15px;
+    color: #94a3b8;
+    line-height: 1.7;
+  }
+  .desc-text strong { color: var(--text); font-weight: 600; }
+
+  /* ── SLIDE 7 : Tableau ── */
+  #s7 { align-items: flex-start; }
+  .cmp-table {
+    width: 100%;
+    max-width: 760px;
+    border-collapse: collapse;
+    margin-top: 8px;
+  }
+  .cmp-table th {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  .cmp-table td {
+    padding: 13px 14px;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+    font-size: 14px;
+    animation: fadeRow 0.4s ease both;
+  }
+  @keyframes fadeRow { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .cmp-table tr:last-child td { border-bottom: none; }
+  .algo-name { font-weight: 700; font-size: 15px; }
+  .cx {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    display: inline-block;
+  }
+  .cx.g { background: rgba(16,185,129,0.12); color: #34d399; }
+  .cx.y { background: rgba(245,158,11,0.12); color: #fbbf24; }
+  .cx.r { background: rgba(239,68,68,0.12); color: #f87171; }
+  .stable { font-family: 'Space Mono', monospace; font-size: 11px; }
+  .stable.yes { color: #34d399; }
+  .stable.no { color: #f87171; }
+
+  /* ── SLIDE 8 : Conclusion ── */
+  #s8 {
+    background: radial-gradient(ellipse at 70% 50%, #0d1b3e 0%, var(--bg) 60%);
+  }
+  .concl-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    width: 100%;
+    max-width: 700px;
+    margin-top: 8px;
+  }
+  .concl-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    animation: fadeUp 0.5s ease both;
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .concl-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+  .concl-icon { font-size: 22px; margin-bottom: 10px; }
+  .concl-when { font-size: 12px; color: var(--muted); font-family: 'Space Mono', monospace; margin-bottom: 5px; letter-spacing: 1px; }
+  .concl-algo { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .concl-why { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Navigation ── */
+  #nav {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(13,17,32,0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    padding: 10px 24px;
+    z-index: 500;
+  }
+  #nav button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 20px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.2s, background 0.2s;
+  }
+  #nav button:hover { color: var(--text); background: var(--border); }
+  #counter {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    min-width: 48px;
+    text-align: center;
+  }
+  .ndots { display: flex; gap: 6px; align-items: center; }
+  .ndot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--dim);
+    cursor: pointer;
+    transition: background 0.3s, transform 0.3s;
+  }
+  .ndot.on { background: var(--blue); transform: scale(1.5); }
+
+  #auto-btn { font-size: 14px !important; }
+</style>
+</head>
+<body>
+
+<div id="progress-bar" style="width:12.5%"></div>
+
+<div id="deck">
+
+  <!-- S1 : Titre -->
+  <div class="slide active" id="s1">
+    <div class="title-label">Informatique · Cours</div>
+    <div class="main-title">Algorithmes<br>de Tri</div>
+    <div class="main-sub">Comprendre les grandes méthodes de tri — de la plus simple à la plus efficace.</div>
+    <div class="algo-chips">
+      <span class="chip b">Bubble Sort</span>
+      <span class="chip p">Selection Sort</span>
+      <span class="chip g">Insertion Sort</span>
+      <span class="chip o">Quick Sort</span>
+      <span class="chip r">Merge Sort</span>
+    </div>
+  </div>
+
+  <!-- S2 : Plan -->
+  <div class="slide" id="s2">
+    <div style="width:100%;max-width:600px">
+      <div class="section-label">Sommaire</div>
+      <div class="section-title">Au programme</div>
+      <div class="plan-list">
+        <div class="plan-item" style="animation-delay:0.05s">
+          <span class="plan-num">01</span>
+          <span class="plan-name">Tri à bulles</span>
+          <span class="plan-tag" style="color:#60a5fa;border-color:rgba(96,165,250,0.25);background:rgba(96,165,250,0.07)">O(n²)</span>
+        </div>
+        <div class="plan-item" style="animation-delay:0.15s">
+          <span class="plan-num">02</span>
+          <span class="plan-name">Tri par sélection</span>
+          <span class="plan-tag" style="color:#c084fc;border-color:rgba(192,132,252,0.25);background:rgba(192,132,252,0.07)">O(n²)</span>
+        </div>
+        <div class="plan-item" style="animation-delay:0.25s">
+          <span class="plan-num">03</span>
+          <span class="plan-name">Tri par insertion</span>
+          <span class="plan-tag" style="color:#34d399;border-color:rgba(52,211,153,0.25);background:rgba(52,211,153,0.07)">O(n²)</span>
+        </div>
+        <div class="plan-item" style="animation-delay:0.35s">
+          <span class="plan-num">04</span>
+          <span class="plan-name">Tri rapide (Quick Sort)</span>
+          <span class="plan-tag" style="color:#fb923c;border-color:rgba(251,146,60,0.25);background:rgba(251,146,60,0.07)">O(n log n)</span>
+        </div>
+        <div class="plan-item" style="animation-delay:0.45s">
+          <span class="plan-num">05</span>
+          <span class="plan-name">Tri fusion (Merge Sort)</span>
+          <span class="plan-tag" style="color:#f87171;border-color:rgba(248,113,113,0.25);background:rgba(248,113,113,0.07)">O(n log n)</span>
+        </div>
+        <div class="plan-item" style="animation-delay:0.55s">
+          <span class="plan-num">06</span>
+          <span class="plan-name">Comparaison & complexité</span>
+          <span class="plan-tag" style="color:#94a3b8;border-color:rgba(148,163,184,0.25);background:rgba(148,163,184,0.07)">Tableau</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- S3 : Bubble Sort -->
+  <div class="slide algo-slide" id="s3">
+    <div class="algo-header">
+      <div class="algo-title" style="color:#60a5fa">Tri à bulles</div>
+      <div class="algo-en">Bubble Sort</div>
+    </div>
+    <div class="algo-meta">
+      <span class="meta-badge" style="color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.07)">Pire cas : O(n²)</span>
+      <span class="meta-badge" style="color:#fbbf24;border-color:rgba(251,191,36,0.3);background:rgba(251,191,36,0.07)">Meilleur : O(n)</span>
+      <span class="meta-badge" style="color:#34d399;border-color:rgba(52,211,153,0.3);background:rgba(52,211,153,0.07)">Stable ✓</span>
+    </div>
+    <div class="bars-wrap">
+      <div class="bars-row" id="bubble-bars"></div>
+      <div class="bars-label" id="bubble-step">Prêt</div>
+    </div>
+    <button class="play-btn" onclick="animateBubble(this)">▶ Lancer l'animation</button>
+    <div class="algo-desc">
+      <div class="desc-accent" style="background:#60a5fa;width:3px;align-self:stretch"></div>
+      <div class="desc-text">
+        Compare chaque <strong>paire d'éléments adjacents</strong> et les échange si nécessaire.
+        Les grandes valeurs remontent vers la fin comme des <strong>bulles</strong>.
+        Simple mais peu efficace pour de grands tableaux.
+      </div>
+    </div>
+  </div>
+
+  <!-- S4 : Selection Sort -->
+  <div class="slide algo-slide" id="s4">
+    <div class="algo-header">
+      <div class="algo-title" style="color:#a855f7">Tri par sélection</div>
+      <div class="algo-en">Selection Sort</div>
+    </div>
+    <div class="algo-meta">
+      <span class="meta-badge" style="color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.07)">Toujours : O(n²)</span>
+      <span class="meta-badge" style="color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.07)">Instable ✗</span>
+      <span class="meta-badge" style="color:#60a5fa;border-color:rgba(96,165,250,0.3);background:rgba(96,165,250,0.07)">Peu d'échanges</span>
+    </div>
+    <div class="bars-wrap">
+      <div class="bars-row" id="select-bars"></div>
+      <div class="bars-label" id="select-step">Prêt</div>
+    </div>
+    <button class="play-btn" onclick="animateSelection(this)">▶ Lancer l'animation</button>
+    <div class="algo-desc">
+      <div class="desc-accent" style="background:#a855f7;width:3px;align-self:stretch"></div>
+      <div class="desc-text">
+        Trouve le <strong>minimum</strong> dans la partie non triée et le place en tête.
+        Répète en réduisant la zone à chaque passage.
+        Avantage : seulement <strong>n échanges</strong> au maximum.
+      </div>
+    </div>
+  </div>
+
+  <!-- S5 : Insertion Sort -->
+  <div class="slide algo-slide" id="s5">
+    <div class="algo-header">
+      <div class="algo-title" style="color:#10b981">Tri par insertion</div>
+      <div class="algo-en">Insertion Sort</div>
+    </div>
+    <div class="algo-meta">
+      <span class="meta-badge" style="color:#34d399;border-color:rgba(52,211,153,0.3);background:rgba(52,211,153,0.07)">Meilleur : O(n)</span>
+      <span class="meta-badge" style="color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.07)">Pire cas : O(n²)</span>
+      <span class="meta-badge" style="color:#34d399;border-color:rgba(52,211,153,0.3);background:rgba(52,211,153,0.07)">Stable ✓</span>
+    </div>
+    <div class="bars-wrap">
+      <div class="bars-row" id="insert-bars"></div>
+      <div class="bars-label" id="insert-step">Prêt</div>
+    </div>
+    <button class="play-btn" onclick="animateInsertion(this)">▶ Lancer l'animation</button>
+    <div class="algo-desc">
+      <div class="desc-accent" style="background:#10b981;width:3px;align-self:stretch"></div>
+      <div class="desc-text">
+        Prend chaque élément et l'insère à sa <strong>bonne position</strong> dans la partie déjà triée.
+        Très efficace sur des données <strong>presque triées</strong>.
+        Utilisé en pratique pour les petits tableaux.
+      </div>
+    </div>
+  </div>
+
+  <!-- S6 : Quick Sort -->
+  <div class="slide algo-slide" id="s6">
+    <div class="algo-header">
+      <div class="algo-title" style="color:#f59e0b">Tri rapide</div>
+      <div class="algo-en">Quick Sort</div>
+    </div>
+    <div class="algo-meta">
+      <span class="meta-badge" style="color:#34d399;border-color:rgba(52,211,153,0.3);background:rgba(52,211,153,0.07)">Moyen : O(n log n)</span>
+      <span class="meta-badge" style="color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.07)">Pire : O(n²)</span>
+      <span class="meta-badge" style="color:#f87171;border-color:rgba(248,113,113,0.3);background:rgba(248,113,113,0.07)">Instable ✗</span>
+    </div>
+    <div class="bars-wrap">
+      <div class="bars-row" id="quick-bars"></div>
+      <div class="bars-label" id="quick-step">Prêt</div>
+    </div>
+    <button class="play-btn" onclick="animateQuick(this)">▶ Lancer l'animation</button>
+    <div class="algo-desc">
+      <div class="desc-accent" style="background:#f59e0b;width:3px;align-self:stretch"></div>
+      <div class="desc-text">
+        Choisit un <strong>pivot</strong>, place les petits éléments à gauche et les grands à droite.
+        Applique <strong>récursivement</strong> sur chaque sous-tableau.
+        Très rapide en pratique, massivement utilisé.
+      </div>
+    </div>
+  </div>
+
+  <!-- S7 : Tableau comparatif -->
+  <div class="slide" id="s7" style="align-items:flex-start">
+    <div style="width:100%;max-width:760px">
+      <div class="section-label">Comparaison</div>
+      <div class="section-title">Complexités</div>
+      <table class="cmp-table">
+        <thead>
+          <tr>
+            <th>Algorithme</th>
+            <th>Meilleur</th>
+            <th>Moyen</th>
+            <th>Pire cas</th>
+            <th>Stable</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="animation-delay:0.05s">
+            <td><span class="algo-name" style="color:#60a5fa">Bulles</span></td>
+            <td><span class="cx g">O(n)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="stable yes">Oui</span></td>
+          </tr>
+          <tr style="animation-delay:0.12s">
+            <td><span class="algo-name" style="color:#a855f7">Sélection</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="stable no">Non</span></td>
+          </tr>
+          <tr style="animation-delay:0.19s">
+            <td><span class="algo-name" style="color:#10b981">Insertion</span></td>
+            <td><span class="cx g">O(n)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="stable yes">Oui</span></td>
+          </tr>
+          <tr style="animation-delay:0.26s">
+            <td><span class="algo-name" style="color:#f59e0b">Quick Sort</span></td>
+            <td><span class="cx g">O(n log n)</span></td>
+            <td><span class="cx g">O(n log n)</span></td>
+            <td><span class="cx r">O(n²)</span></td>
+            <td><span class="stable no">Non</span></td>
+          </tr>
+          <tr style="animation-delay:0.33s">
+            <td><span class="algo-name" style="color:#ef4444">Merge Sort</span></td>
+            <td><span class="cx g">O(n log n)</span></td>
+            <td><span class="cx g">O(n log n)</span></td>
+            <td><span class="cx g">O(n log n)</span></td>
+            <td><span class="stable yes">Oui</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- S8 : Conclusion -->
+  <div class="slide" id="s8">
+    <div class="section-label">Conclusion</div>
+    <div class="section-title" style="text-align:center">Quel algorithme choisir ?</div>
+    <div class="concl-grid">
+      <div class="concl-card" style="animation-delay:0.1s">
+        <div class="concl-icon">📦</div>
+        <div class="concl-when">Petit tableau</div>
+        <div class="concl-algo" style="color:#10b981">Insertion Sort</div>
+        <div class="concl-why">Simple, faible surcharge, efficace si données presque triées</div>
+      </div>
+      <div class="concl-card" style="animation-delay:0.2s">
+        <div class="concl-icon">⚡</div>
+        <div class="concl-when">Usage général</div>
+        <div class="concl-algo" style="color:#f59e0b">Quick Sort</div>
+        <div class="concl-why">Très rapide en pratique, peu de mémoire supplémentaire</div>
+      </div>
+      <div class="concl-card" style="animation-delay:0.3s">
+        <div class="concl-icon">🔒</div>
+        <div class="concl-when">Stabilité requise</div>
+        <div class="concl-algo" style="color:#ef4444">Merge Sort</div>
+        <div class="concl-why">Garanti O(n log n), stable, idéal pour les grandes données</div>
+      </div>
+      <div class="concl-card" style="animation-delay:0.4s">
+        <div class="concl-icon">📚</div>
+        <div class="concl-when">Apprentissage</div>
+        <div class="concl-algo" style="color:#60a5fa">Bubble / Sélection</div>
+        <div class="concl-why">Simples à comprendre et à implémenter, parfaits pour débuter</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Navigation -->
+<div id="nav">
+  <button onclick="prev()" title="Précédent">‹</button>
+  <div class="ndots" id="ndots"></div>
+  <span id="counter">1 / 8</span>
+  <button onclick="next()" title="Suivant">›</button>
+  <button id="auto-btn" onclick="toggleAuto()" title="Auto-play">⏵</button>
+</div>
+
+<script>
+const N = 8;
+let cur = 1, autoTimer = null, autoRunning = false;
+
+// Build dots
+const ndots = document.getElementById('ndots');
+for(let i=1;i<=N;i++){
+  const d = document.createElement('span');
+  d.className = 'ndot' + (i===1?' on':'');
+  d.onclick = ()=>goTo(i);
+  ndots.appendChild(d);
+}
+
+function goTo(n, dir=1) {
+  const slides = document.querySelectorAll('.slide');
+  slides[cur-1].classList.remove('active');
+  slides[cur-1].classList.add('exit-left');
+  setTimeout(()=>slides[cur-1].classList.remove('exit-left'), 600);
+  cur = Math.max(1, Math.min(N, n));
+  slides[cur-1].classList.add('active');
+  document.getElementById('counter').textContent = cur+' / '+N;
+  document.getElementById('progress-bar').style.width = (cur/N*100)+'%';
+  ndots.querySelectorAll('.ndot').forEach((d,i)=>d.classList.toggle('on', i===cur-1));
+}
+
+function next(){ if(cur<N) goTo(cur+1); else stopAuto(); }
+function prev(){ goTo(cur-1); }
+
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowRight'||e.key===' ') next();
+  if(e.key==='ArrowLeft') prev();
+});
+
+function toggleAuto(){
+  autoRunning ? stopAuto() : startAuto();
+}
+function startAuto(){
+  autoRunning=true;
+  document.getElementById('auto-btn').textContent='⏸';
+  autoTimer = setInterval(()=>next(), 5000);
+}
+function stopAuto(){
+  autoRunning=false;
+  document.getElementById('auto-btn').textContent='⏵';
+  clearInterval(autoTimer);
+}
+
+// ─── BAR RENDERING ───
+const palette = ['#3b82f6','#a855f7','#10b981','#f59e0b','#ef4444','#ec4899','#06b6d4','#84cc16','#f97316'];
+const ACTIVE_COLOR = '#fbbf24';
+const PIVOT_COLOR = '#f97316';
+
+function renderBars(containerId, values, highlights=[], pivots=[]) {
+  const c = document.getElementById(containerId);
+  if(!c) return;
+  const max = Math.max(...values);
+  c.innerHTML = '';
+  values.forEach((v,i)=>{
+    const b = document.createElement('div');
+    b.className = 'bar';
+    b.style.height = Math.max(10, (v/max)*110)+'px';
+    b.style.background = pivots.includes(i) ? PIVOT_COLOR : highlights.includes(i) ? ACTIVE_COLOR : palette[i%palette.length];
+    b.textContent = v;
+    c.appendChild(b);
+  });
+}
+
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+
+// Init bars
+let bubArr=[64,34,25,12,22,11,90,55,38];
+let selArr=[29,10,14,37,13,50,7,28,42];
+let insArr=[8,5,3,9,2,7,1,6,4];
+let quiArr=[40,15,60,10,55,30,70,25,50];
+
+renderBars('bubble-bars', bubArr);
+renderBars('select-bars', selArr);
+renderBars('insert-bars', insArr);
+renderBars('quick-bars', quiArr);
+
+let running = {};
+
+async function animateBubble(btn) {
+  if(running.bubble) return;
+  running.bubble = true;
+  btn.disabled = true; btn.textContent = '⏳ En cours...';
+  let arr=[64,34,25,12,22,11,90,55,38];
+  const n=arr.length;
+  const step = document.getElementById('bubble-step');
+  for(let i=0;i<n-1;i++){
+    for(let j=0;j<n-i-1;j++){
+      step.textContent = `Passe ${i+1} — comparaison [${arr[j]}, ${arr[j+1]}]`;
+      renderBars('bubble-bars', arr, [j,j+1]);
+      await sleep(300);
+      if(arr[j]>arr[j+1]){
+        [arr[j],arr[j+1]]=[arr[j+1],arr[j]];
+        renderBars('bubble-bars', arr, [j,j+1]);
+        await sleep(250);
+      }
+    }
+  }
+  renderBars('bubble-bars', arr);
+  step.textContent = '✓ Tableau trié !';
+  btn.disabled = false; btn.textContent = '↺ Rejouer';
+  running.bubble = false;
+}
+
+async function animateSelection(btn) {
+  if(running.select) return;
+  running.select = true;
+  btn.disabled = true; btn.textContent = '⏳ En cours...';
+  let arr=[29,10,14,37,13,50,7,28,42];
+  const n=arr.length;
+  const step = document.getElementById('select-step');
+  for(let i=0;i<n-1;i++){
+    let minIdx=i;
+    step.textContent = `Recherche du minimum à partir de la position ${i}`;
+    for(let j=i+1;j<n;j++){
+      renderBars('select-bars', arr, [j, minIdx], [i]);
+      await sleep(250);
+      if(arr[j]<arr[minIdx]) minIdx=j;
+    }
+    [arr[i],arr[minIdx]]=[arr[minIdx],arr[i]];
+    renderBars('select-bars', arr, [i]);
+    step.textContent = `Échange : minimum ${arr[i]} placé en position ${i}`;
+    await sleep(350);
+  }
+  renderBars('select-bars', arr);
+  step.textContent = '✓ Tableau trié !';
+  btn.disabled = false; btn.textContent = '↺ Rejouer';
+  running.select = false;
+}
+
+async function animateInsertion(btn) {
+  if(running.insert) return;
+  running.insert = true;
+  btn.disabled = true; btn.textContent = '⏳ En cours...';
+  let arr=[8,5,3,9,2,7,1,6,4];
+  const n=arr.length;
+  const step = document.getElementById('insert-step');
+  for(let i=1;i<n;i++){
+    let key=arr[i], j=i-1;
+    step.textContent = `Insertion de ${key}`;
+    renderBars('insert-bars', arr, [i]);
+    await sleep(300);
+    while(j>=0 && arr[j]>key){
+      arr[j+1]=arr[j]; j--;
+      renderBars('insert-bars', arr, [j+1]);
+      await sleep(220);
+    }
+    arr[j+1]=key;
+    renderBars('insert-bars', arr, [j+1]);
+    await sleep(300);
+  }
+  renderBars('insert-bars', arr);
+  step.textContent = '✓ Tableau trié !';
+  btn.disabled = false; btn.textContent = '↺ Rejouer';
+  running.insert = false;
+}
+
+async function animateQuick(btn) {
+  if(running.quick) return;
+  running.quick = true;
+  btn.disabled = true; btn.textContent = '⏳ En cours...';
+  let arr=[40,15,60,10,55,30,70,25,50];
+  const step = document.getElementById('quick-step');
+
+  async function partition(a, low, high){
+    const pivot=a[high]; let i=low-1;
+    step.textContent = `Pivot : ${pivot}`;
+    for(let j=low;j<high;j++){
+      renderBars('quick-bars', a, [j], [high]);
+      await sleep(220);
+      if(a[j]<=pivot){
+        i++;
+        [a[i],a[j]]=[a[j],a[i]];
+        renderBars('quick-bars', a, [i,j], [high]);
+        await sleep(200);
+      }
+    }
+    [a[i+1],a[high]]=[a[high],a[i+1]];
+    renderBars('quick-bars', a, [i+1]);
+    await sleep(250);
+    return i+1;
+  }
+  async function qs(a, low, high){
+    if(low<high){
+      const pi=await partition(a,low,high);
+      await qs(a,low,pi-1);
+      await qs(a,pi+1,high);
+    }
+  }
+  await qs(arr, 0, arr.length-1);
+  renderBars('quick-bars', arr);
+  step.textContent = '✓ Tableau trié !';
+  btn.disabled = false; btn.textContent = '↺ Rejouer';
+  running.quick = false;
+}
+</script>
+</body>
+</html>
